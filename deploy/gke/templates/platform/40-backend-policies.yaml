@@ -1,0 +1,55 @@
+# These attach to Services the Helm release creates.
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: centaur-slackbotv2
+  namespace: centaur
+spec:
+  default:
+    config:
+      type: HTTP
+      httpHealthCheck:
+        port: 3001
+        requestPath: /health
+  targetRef:
+    group: ""
+    kind: Service
+    name: centaur-centaur-slackbotv2
+---
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: centaur-api-rs
+  namespace: centaur
+spec:
+  default:
+    config:
+      type: HTTP
+      httpHealthCheck:
+        port: 8080
+        requestPath: /healthz
+  targetRef:
+    group: ""
+    kind: Service
+    name: centaur-centaur-api-rs
+---
+# Identity-Aware Proxy in front of the Console. The long timeout keeps the
+# Console's event streams open. Only one GCPBackendPolicy can apply to a
+# Service, so keep both settings here.
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: centaur-api-rs
+  namespace: centaur
+spec:
+  default:
+    timeoutSec: 3600
+    iap:
+      enabled: true
+      oauth2ClientSecret:
+        name: centaur-iap-client
+      clientID: __IAP_CLIENT_ID__
+  targetRef:
+    group: ""
+    kind: Service
+    name: centaur-centaur-api-rs

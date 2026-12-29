@@ -1,0 +1,5 @@
+# Add after a deploy with values.yaml alone is healthy, so every service can
+# read KMS-encrypted rows before any service writes them.
+encryption:
+  kms:
+    writeV2: true

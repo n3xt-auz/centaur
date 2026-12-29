@@ -1,0 +1,164 @@
+# Production values for GKE. Install as release "centaur" in namespace
+# "centaur"; the platform manifests depend on those names.
+
+secretManager:
+  existingSecretName: centaur-infra-env
+
+firewall:
+  existingCaSecretName: centaur-firewall-ca
+  existingCaKeySecretName: centaur-firewall-ca-key
+
+encryption:
+  kms:
+    enabled: true
+    keyName: __KMS_KEY_NAME__
+    # Phase 1 only reads KMS-encrypted rows. values.kms-write.yaml turns on writes.
+    writeV2: false
+  legacyEnvFallback: true
+
+ironProxy:
+  image:
+    repository: __REGISTRY__/centaur-iron-proxy
+    tag: __IMAGE_TAG__
+    pullPolicy: IfNotPresent
+  secretSource: env
+  envFrom:
+    - secretRef:
+        name: centaur-proxy-env
+  # Do not add the Service CIDR: proxies use it to reach Centaur's own APIs.
+  upstreamDenyCidrs:
+    - 169.254.169.254/32
+    - fd00:ec2::254/128
+    - fd20:ce::254/128
+    - 127.0.0.0/8
+    - ::1/128
+    # restricted.googleapis.com and private.googleapis.com. Remove these only if
+    # agents need Google APIs over Private Google Access.
+    - 199.36.153.4/30
+    - 199.36.153.8/30
+    - __POD_CIDR__
+  # Starting point; adjust after measuring real turns.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+
+postgres:
+  enabled: false
+externalDatabase:
+  cidrs:
+    - __CLOUD_SQL_IP__/32
+  port: 5432
+  textSearch: postgres
+
+console:
+  publicUrl: https://__CONSOLE_HOST__
+
+apiRs:
+  image:
+    repository: __REGISTRY__/centaur-api-rs
+    tag: __IMAGE_TAG__
+    pullPolicy: IfNotPresent
+  serviceAccountAnnotations:
+    iam.gke.io/gcp-service-account: centaur-control-plane@__PROJECT_ID__.iam.gserviceaccount.com
+  # MCP clients cannot sign in through Identity-Aware Proxy.
+  mcpEnabled: false
+
+proxySync:
+  serviceAccountName: centaur-proxy-sync
+  image:
+    repository: __REGISTRY__/centaur-proxy-sync
+    tag: __IMAGE_TAG__
+    pullPolicy: IfNotPresent
+
+tokenBroker:
+  serviceAccountName: centaur-token-broker
+  image:
+    repository: __REGISTRY__/centaur-token-broker
+    tag: __IMAGE_TAG__
+    pullPolicy: IfNotPresent
+
+slackbotv2:
+  mcpPublicUrl: https://__CONSOLE_HOST__
+  image:
+    repository: __REGISTRY__/centaur-slackbotv2
+    tag: __IMAGE_TAG__
+    pullPolicy: IfNotPresent
+
+codemode:
+  image:
+    repository: __REGISTRY__/centaur-codemode
+    tag: __IMAGE_TAG__
+
+sandbox:
+  image:
+    repository: __REGISTRY__/centaur-agent
+    tag: __IMAGE_TAG__
+    pullPolicy: IfNotPresent
+  harnessEngine: codex
+  # GKE adds the gVisor node affinity and toleration for this RuntimeClass.
+  runtimeClassName: gvisor
+  nodeSelector:
+    workload: centaur-sandbox
+  podAnnotations:
+    cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+  # Starting point; adjust after measuring real turns.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+
+toolServer:
+  # Keep on the commit the images were built from.
+  ref: __CENTAUR_REF__
+
+repoCache:
+  storage:
+    type: persistentVolumeClaim
+    persistentVolumeClaim:
+      create: true
+      accessModes:
+        - ReadWriteMany
+      storageClassName: centaur-repo-cache
+      size: 1Ti
+  githubToken:
+    existingSecretName: centaur-repo-cache
+    secretKey: token
+
+httpRoutes:
+  - name: slack
+    parentRefs:
+      - name: centaur
+        sectionName: https
+    hostnames:
+      - __SLACK_HOST__
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /api/webhooks/slack
+        backendRefs:
+          - component: slackbotv2
+            port: 3001
+  - name: console
+    parentRefs:
+      - name: centaur
+        sectionName: https
+    hostnames:
+      - __CONSOLE_HOST__
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /
+        backendRefs:
+          - component: console
+
+networkPolicy:
+  apiServerPort: 443
