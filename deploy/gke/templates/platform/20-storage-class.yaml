@@ -1,0 +1,14 @@
+# ReadWriteMany storage for the repo cache. This is Filestore Basic HDD, which
+# lives in one zone. Use an enterprise tier if the cache must survive a zone
+# outage.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: centaur-repo-cache
+provisioner: filestore.csi.storage.gke.io
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+parameters:
+  tier: standard
+  network: projects/__PROJECT_ID__/global/networks/__VPC_NAME__
+  connect-mode: PRIVATE_SERVICE_ACCESS

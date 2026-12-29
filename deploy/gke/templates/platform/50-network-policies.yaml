@@ -1,0 +1,43 @@
+# The chart admits ingress only from named namespaces. Google's global load
+# balancer and its health checks connect from these ranges instead.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-gclb-slackbotv2
+  namespace: centaur
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: centaur
+      app.kubernetes.io/component: slackbotv2
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 35.191.0.0/16
+        - ipBlock:
+            cidr: 130.211.0.0/22
+      ports:
+        - protocol: TCP
+          port: 3001
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-gclb-api-rs
+  namespace: centaur
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: centaur
+      app.kubernetes.io/component: api-rs
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 35.191.0.0/16
+        - ipBlock:
+            cidr: 130.211.0.0/22
+      ports:
+        - protocol: TCP
+          port: 8080
